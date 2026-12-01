@@ -28,6 +28,14 @@ test('parseVoiceIntentFallback handles queue and playback controls', () => {
   const vol = parseVoiceIntentFallback('Coloca o volume em 65');
   assert.equal(vol.action, 'volume_set');
   assert.equal(vol.volume, 65);
+
+  const volMax = parseVoiceIntentFallback('Volume no máximo');
+  assert.equal(volMax.action, 'volume_set');
+  assert.equal(volMax.volume, 100);
+
+  const volPct = parseVoiceIntentFallback('Deixa o som em 40%');
+  assert.equal(volPct.action, 'volume_set');
+  assert.equal(volPct.volume, 40);
 });
 
 test('classifyAudioDevice identifies Bluetooth speakers vs internal speakers', () => {

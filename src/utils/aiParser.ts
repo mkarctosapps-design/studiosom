@@ -161,7 +161,25 @@ export function parseVoiceIntentFallback(rawInput: string): AiCommandResult {
     };
   }
 
-  const volumeExact = lower.match(/\b(?:volume|som)\s*(?:em|para|no|a)?\s*(\d{1,3})\b/);
+  if (/\b(?:volume|som)\s*(?:no\s*)?(?:maximo|100|total)\b/.test(lower)) {
+    return {
+      action: 'volume_set',
+      volume: 100,
+      reply: 'Ajustando o volume do notebook para o máximo (100%).',
+      provider: 'local-nlp',
+    };
+  }
+
+  if (/\b(?:volume|som)\s*(?:no\s*)?(?:minimo|baixinho)\b/.test(lower)) {
+    return {
+      action: 'volume_set',
+      volume: 15,
+      reply: 'Ajustando o volume do notebook para o mínimo (15%).',
+      provider: 'local-nlp',
+    };
+  }
+
+  const volumeExact = lower.match(/\b(?:volume|som|audio|deixa|coloca|poe)\s*(?:em|para|no|na|a)?\s*(\d{1,3})\s*%?/);
   if (volumeExact) {
     const vol = Math.max(0, Math.min(100, Number(volumeExact[1])));
     return {

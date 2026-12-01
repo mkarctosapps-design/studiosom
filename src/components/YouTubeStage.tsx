@@ -222,10 +222,27 @@ export const YouTubeStage = forwardRef<YouTubeStageHandle, YouTubeStageProps>(fu
     return () => window.clearTimeout(timer);
   }, [currentVideo?.id, playback.status]);
 
+  // Keep YT.Player volume & mute state synced whenever playback state updates (e.g. from phone)
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p || !readyRef.current) return;
+    try {
+      p.setVolume(playback.volume);
+      if (playback.muted || playback.volume === 0) {
+        p.mute();
+      } else {
+        p.unMute();
+      }
+    } catch {
+      // Ignore transient YT API read errors
+    }
+  }, [playback.volume, playback.muted]);
+
   useImperativeHandle(ref, () => ({
     loadVideo: (video) => {
       if (playerRef.current && readyRef.current) {
         playerRef.current.loadVideoById(video.id);
+        playerRef.current.setVolume(volumeRef.current);
         playerRef.current.playVideo();
       } else {
         pendingVideoRef.current = video.id;
@@ -247,8 +264,11 @@ export const YouTubeStage = forwardRef<YouTubeStageHandle, YouTubeStageProps>(fu
       }
     },
     setVolume: (vol) => {
+      volumeRef.current = vol;
       if (playerRef.current && readyRef.current) {
         playerRef.current.setVolume(vol);
+        if (vol === 0) playerRef.current.mute();
+        else playerRef.current.unMute();
       }
     },
     setMuted: (muted) => {

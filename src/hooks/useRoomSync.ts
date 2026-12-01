@@ -454,6 +454,27 @@ export function useRoomSync(
       value?: number | string,
       commandLog?: RoomCommandLog
     ) => {
+      if (role === 'remote') {
+        setRoomState((prev) => {
+          if (action === 'volume' && typeof value === 'number') {
+            const vol = Math.max(0, Math.min(100, Math.round(value)));
+            return { ...prev, playback: { ...prev.playback, volume: vol, muted: vol === 0 } };
+          }
+          if (action === 'mute') {
+            return { ...prev, playback: { ...prev.playback, muted: true } };
+          }
+          if (action === 'unmute') {
+            return { ...prev, playback: { ...prev.playback, muted: false } };
+          }
+          if (action === 'play') {
+            return { ...prev, playback: { ...prev.playback, status: 'playing' } };
+          }
+          if (action === 'pause') {
+            return { ...prev, playback: { ...prev.playback, status: 'paused' } };
+          }
+          return prev;
+        });
+      }
       sendMessage({ type: 'command:control', action, value, sender, role, commandLog });
     },
     [sendMessage, role]

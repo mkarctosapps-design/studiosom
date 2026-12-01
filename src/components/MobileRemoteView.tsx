@@ -1,9 +1,12 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   Bluetooth,
   Laptop,
   ListPlus,
+  Minus,
   Pause,
   Play,
+  Plus,
   SkipBack,
   SkipForward,
   Speaker,
@@ -31,6 +34,13 @@ interface MobileRemoteViewProps {
   ) => void;
 }
 
+const VOLUME_PRESETS = [
+  { label: 'Mudo', value: 0 },
+  { label: '30%', value: 30 },
+  { label: '60%', value: 60 },
+  { label: '100%', value: 100 },
+];
+
 export function MobileRemoteView({
   roomState,
   wsConnected,
@@ -48,6 +58,27 @@ export function MobileRemoteView({
   const duration = playback.duration || 0;
   const currentTime = Math.min(playback.currentTime || 0, duration || playback.currentTime || 0);
   const progressPct = duration > 0 ? Math.min(100, Math.round((currentTime / duration) * 100)) : 0;
+
+  const syncedVolume = playback.muted ? 0 : playback.volume;
+  const [draftVolume, setDraftVolume] = useState(syncedVolume);
+  const isDraggingRef = useRef(false);
+  const lastEmitRef = useRef(0);
+
+  useEffect(() => {
+    if (!isDraggingRef.current) {
+      setDraftVolume(syncedVolume);
+    }
+  }, [syncedVolume]);
+
+  const commitVolume = (nextVol: number, force = false) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(nextVol)));
+    setDraftVolume(clamped);
+    const now = Date.now();
+    if (force || now - lastEmitRef.current >= 110) {
+      lastEmitRef.current = now;
+      onControl('volume', clamped);
+    }
+  };
 
   return (
     <div className="space-y-5 pb-20 lg:pb-6">
@@ -165,32 +196,84 @@ export function MobileRemoteView({
             </button>
           </div>
 
-          {/* Remote Volume Slider */}
-          <div className="flex items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => onControl(playback.muted ? 'unmute' : 'mute')}
-              aria-label={playback.muted ? 'Reativar som do notebook' : 'Silenciar notebook'}
-              className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1C1F26] text-zinc-200 shrink-0"
-            >
-              {playback.muted || playback.volume === 0 ? (
-                <VolumeX className="h-5 w-5 text-zinc-400" />
-              ) : (
-                <Volume2 className="h-5 w-5 text-amber-400" />
-              )}
-            </button>
-            <input
-              type="range"
-              aria-label="Volume remoto do notebook"
-              className="studio-slider w-full"
-              min={0}
-              max={100}
-              value={playback.muted ? 0 : playback.volume}
-              onChange={(e) => onControl('volume', Number(e.target.value))}
-            />
-            <span className="font-mono text-xs text-zinc-300 w-10 text-right">
-              {playback.muted ? 0 : playback.volume}%
-            </span>
+          {/* Remote Volume Control (Slider + Tactile -/+ Steps + Presets) */}
+          <div className="space-y-3 border-t border-white/8 pt-4">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-zinc-300">Volume do Notebook</span>
+              <span className="font-mono font-semibold text-amber-400">
+                {draftVolume === 0 ? 'Mudo (0%)' : `${draftVolume}%`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => onControl(playback.muted || draftVolume === 0 ? 'unmute' : 'mute')}
+                aria-label={playback.muted || draftVolume === 0 ? 'Reativar som do notebook' : 'Silenciar notebook'}
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[#1C1F26] text-zinc-200 hover:bg-white/10 active:scale-95 transition-transform shrink-0"
+              >
+                {playback.muted || draftVolume === 0 ? (
+                  <VolumeX className="h-5 w-5 text-zinc-400" />
+                ) : (
+                  <Volume2 className="h-5 w-5 text-amber-400" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => commitVolume(draftVolume - 10, true)}
+                aria-label="Diminuir volume em 10%"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[#1C1F26] text-white hover:bg-white/10 active:scale-95 transition-transform shrink-0"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+
+              <input
+                type="range"
+                aria-label="Volume remoto do notebook"
+                className="studio-slider w-full"
+                min={0}
+                max={100}
+                value={draftVolume}
+                onPointerDown={() => {
+                  isDraggingRef.current = true;
+                }}
+                onPointerUp={(e) => {
+                  isDraggingRef.current = false;
+                  commitVolume(Number((e.target as HTMLInputElement).value), true);
+                }}
+                onChange={(e) => commitVolume(Number(e.target.value), !isDraggingRef.current)}
+              />
+
+              <button
+                type="button"
+                onClick={() => commitVolume(draftVolume + 10, true)}
+                aria-label="Aumentar volume em 10%"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[#1C1F26] text-white hover:bg-white/10 active:scale-95 transition-transform shrink-0"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              {VOLUME_PRESETS.map((preset) => {
+                const isActive = draftVolume === preset.value;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => commitVolume(preset.value, true)}
+                    className={`h-10 rounded-xl border font-mono text-xs font-medium transition-colors whitespace-nowrap ${
+                      isActive
+                        ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
+                        : 'border-white/10 bg-[#1C1F26] text-zinc-300 hover:text-white'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Quick Bluetooth Audio Output Switcher */}
