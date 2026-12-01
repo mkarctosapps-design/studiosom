@@ -1,0 +1,6 @@
+{
+  "name": "Sonora AI — YouTube & Bluetooth Studio",
+  "description": "Sistema inteligente com YouTube integrado, busca real por voz com IA OpenRouter, monitoramento de caixas Bluetooth do notebook e controle remoto pelo celular em tempo real.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
