@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bluetooth, Laptop, ListMusic, Smartphone } from 'lucide-react';
 import type { AiCommandResult, ClientRole, RoomCommandLog, YouTubeVideo } from './types/media';
 import { sanitizeRoomCode } from './utils/aiParser';
+import { executeClientFallbackCommand, safeParseJson } from './utils/clientFallback';
 import { useRoomSync } from './hooks/useRoomSync';
 import { useBluetoothAudio } from './hooks/useBluetoothAudio';
 import { YouTubeStage, type YouTubeStageHandle } from './components/YouTubeStage';
@@ -109,28 +110,46 @@ export default function App() {
       setErrorMsg(null);
 
       try {
-        const res = await fetch('/api/ai/command', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            prompt,
-            currentSong: roomState.currentVideo?.title || 'Nenhuma',
-            activeDevice: roomState.activeAudioDevice?.cleanName || 'Saída Padrão do Notebook',
-          }),
-        });
+        let intent: AiCommandResult | undefined;
+        let videos: YouTubeVideo[] = [];
 
-        const data = (await res.json()) as {
-          intent?: AiCommandResult;
-          videos?: YouTubeVideo[];
-          youtubeSource?: string;
-          error?: string;
-        };
+        try {
+          const res = await fetch('/api/ai/command', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              prompt,
+              currentSong: roomState.currentVideo?.title || 'Nenhuma',
+              activeDevice: roomState.activeAudioDevice?.cleanName || 'Saída Padrão do Notebook',
+            }),
+          });
 
-        if (!res.ok || !data.intent) {
-          throw new Error(data.error || 'Falha ao processar o pedido com a IA.');
+          const data = await safeParseJson<{
+            intent?: AiCommandResult;
+            videos?: YouTubeVideo[];
+            youtubeSource?: string;
+            error?: string;
+          }>(res);
+
+          if (res.ok && data?.intent) {
+            intent = data.intent;
+            videos = data.videos || [];
+          } else if (data?.error) {
+            throw new Error(data.error);
+          }
+        } catch (apiErr) {
+          if (apiErr instanceof Error && apiErr.message && !apiErr.message.includes('JSON')) {
+            throw apiErr;
+          }
         }
 
-        const { intent, videos = [] } = data;
+        // Static hosting fallback (e.g., Netlify Drop without Functions)
+        if (!intent) {
+          const fallback = await executeClientFallbackCommand(prompt);
+          intent = fallback.intent;
+          videos = fallback.videos;
+        }
+
         const sender = role === 'host' ? 'Notebook' : 'Celular';
         const commandLog: RoomCommandLog = {
           id: `${Date.now()}`,

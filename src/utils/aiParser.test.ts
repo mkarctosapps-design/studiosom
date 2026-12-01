@@ -8,6 +8,7 @@ import {
   parseVoiceIntentFallback,
   sanitizeRoomCode,
 } from './aiParser';
+import { safeParseJson } from './clientFallback';
 
 test('parseVoiceIntentFallback extracts clean query from Portuguese worship request', () => {
   const res = parseVoiceIntentFallback('Eu quero louvor de Daniel e Samuel');
@@ -74,4 +75,15 @@ test('extractYouTubeVideosFromInnertube normalizes nested videoRenderer entries'
 test('sanitizeRoomCode normalizes room strings safely', () => {
   assert.equal(sanitizeRoomCode('sala-02'), 'SALA02');
   assert.equal(sanitizeRoomCode('a'), 'CASA01');
+});
+
+test('safeParseJson returns null for empty or HTML responses instead of throwing', async () => {
+  const emptyRes = new Response('', { status: 404 });
+  assert.equal(await safeParseJson(emptyRes), null);
+
+  const htmlRes = new Response('<!doctype html><html><body>Not Found</body></html>', { status: 404 });
+  assert.equal(await safeParseJson(htmlRes), null);
+
+  const validRes = new Response(JSON.stringify({ ok: true, count: 3 }), { status: 200 });
+  assert.deepEqual(await safeParseJson(validRes), { ok: true, count: 3 });
 });

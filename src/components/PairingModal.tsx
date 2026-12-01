@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, QrCode, Smartphone, X } from 'lucide-react';
+import QRCode from 'qrcode';
 import { sanitizeRoomCode } from '../utils/aiParser';
 
 interface PairingModalProps {
@@ -26,10 +27,16 @@ export function PairingModal({ open, roomId, onChangeRoom, onClose }: PairingMod
   useEffect(() => {
     if (!open || !remoteUrl) return;
     let active = true;
-    fetch(`/api/qr?url=${encodeURIComponent(remoteUrl)}`)
-      .then((r) => r.json())
-      .then((data: { dataUrl?: string }) => {
-        if (active && data.dataUrl) setQrDataUrl(data.dataUrl);
+    QRCode.toDataURL(remoteUrl, {
+      width: 240,
+      margin: 1,
+      color: {
+        dark: '#F4F4F6',
+        light: '#15171C',
+      },
+    })
+      .then((dataUrl) => {
+        if (active) setQrDataUrl(dataUrl);
       })
       .catch(() => {});
     return () => {
