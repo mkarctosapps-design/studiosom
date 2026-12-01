@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  AudioFxState,
   AudioOutputDevice,
   ClientRole,
   PlaybackState,
@@ -10,6 +11,7 @@ import type {
   YouTubeVideo,
 } from '../types/media';
 import { sanitizeRoomCode } from '../utils/aiParser';
+import { DEFAULT_AUDIO_FX, mergeAudioFx } from '../utils/audioFx';
 
 type DirectiveHandler = (directive: Extract<WsServerMessage, { type: 'player:execute' }>['directive']) => void;
 
@@ -33,6 +35,7 @@ const EMPTY_ROOM = (roomId: string): RoomState => ({
     muted: false,
     updatedAt: Date.now(),
   },
+  audioFx: { ...DEFAULT_AUDIO_FX, eqBands: { ...DEFAULT_AUDIO_FX.eqBands } },
   lastCommand: null,
 });
 
@@ -150,6 +153,16 @@ export function useRoomSync(
             searchResults: msg.results,
             lastCommand: msg.commandLog || next.lastCommand,
           };
+          break;
+        }
+        case 'command:audio_fx': {
+          const mergedFx = mergeAudioFx(next.audioFx, msg.patch);
+          next = {
+            ...next,
+            audioFx: mergedFx,
+            lastCommand: msg.commandLog || next.lastCommand,
+          };
+          runDirective({ kind: 'set_audio_fx', audioFx: mergedFx });
           break;
         }
         case 'command:control': {
@@ -488,6 +501,17 @@ export function useRoomSync(
     [sendMessage, role]
   );
 
+  const updateAudioFx = useCallback(
+    (patch: Partial<AudioFxState>, sender: string, commandLog?: RoomCommandLog) => {
+      setRoomState((prev) => ({
+        ...prev,
+        audioFx: mergeAudioFx(prev.audioFx, patch),
+      }));
+      sendMessage({ type: 'command:audio_fx', patch, sender, role, commandLog });
+    },
+    [sendMessage, role]
+  );
+
   const publishPlaybackSync = useCallback(
     (playback: Partial<PlaybackState>) => {
       if (role !== 'host') return;
@@ -507,6 +531,7 @@ export function useRoomSync(
     clearQueue,
     publishSearchResults,
     sendControl,
+    updateAudioFx,
     publishAudioDevices,
     publishPlaybackSync,
   };

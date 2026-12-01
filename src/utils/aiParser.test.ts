@@ -38,6 +38,18 @@ test('parseVoiceIntentFallback handles queue and playback controls', () => {
   assert.equal(volPct.volume, 40);
 });
 
+test('parseVoiceIntentFallback handles equalizer, church ambient sound, and amplifier commands', () => {
+  const church = parseVoiceIntentFallback('Liga o som ambiente de igreja e amplificador');
+  assert.equal(church.action, 'audio_fx');
+  assert.equal(church.audioFxPatch?.churchReverbEnabled, true);
+  assert.equal(church.audioFxPatch?.ambientPadEnabled, true);
+  assert.equal(church.audioFxPatch?.ampEnabled, true);
+
+  const eqBass = parseVoiceIntentFallback('Equalizador com mais graves');
+  assert.equal(eqBass.action, 'audio_fx');
+  assert.equal(eqBass.audioFxPatch?.eqPreset, 'bass');
+});
+
 test('classifyAudioDevice identifies Bluetooth speakers vs internal speakers', () => {
   const jbl = classifyAudioDevice('Default - JBL Flip 6 Stereo (Bluetooth)', 'abc123');
   assert.equal(jbl.isBluetooth, true);

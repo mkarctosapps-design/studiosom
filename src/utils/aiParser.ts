@@ -206,6 +206,72 @@ export function parseVoiceIntentFallback(rawInput: string): AiCommandResult {
     };
   }
 
+  // Equalizer, Church Ambient Sound, and Amplifier voice shortcuts
+  const mentionsChurch = /\b(?:igreja|catedral|templo|culto|oracao|ambiente\s+de\s+igreja|som\s+ambiente|pad)\b/.test(lower);
+  const mentionsAmp = /\b(?:amplificador|amp|boost|potencia|ganho)\b/.test(lower);
+  const mentionsEq = /\b(?:equalizador|eq|graves|voz\s+clara|modo\s+louvor)\b/.test(lower);
+
+  if (mentionsChurch || mentionsAmp || mentionsEq) {
+    const isOff = /\b(?:desliga|desligar|desativa|desativar|tira|tirar|off|zero)\b/.test(lower);
+    const patch: NonNullable<AiCommandResult['audioFxPatch']> = {};
+    const actionsDesc: string[] = [];
+
+    if (mentionsChurch) {
+      if (isOff && !mentionsAmp) {
+        patch.churchReverbEnabled = false;
+        patch.ambientPadEnabled = false;
+        actionsDesc.push('som ambiente de igreja desligado');
+      } else {
+        patch.churchReverbEnabled = true;
+        patch.churchReverbMix = 55;
+        if (/\b(?:pad|fundo|oracao|ambiente)\b/.test(lower)) {
+          patch.ambientPadEnabled = true;
+        }
+        if (!mentionsEq) {
+          patch.eqPreset = 'church';
+        }
+        actionsDesc.push('som ambiente de igreja ativado');
+      }
+    }
+
+    if (mentionsAmp) {
+      if (isOff && !mentionsChurch) {
+        patch.ampEnabled = false;
+        actionsDesc.push('amplificador desligado');
+      } else {
+        patch.ampEnabled = true;
+        patch.ampGainDb = /\b(?:maximo|forte|alto|turbo|12)\b/.test(lower) ? 10 : 6;
+        actionsDesc.push(`amplificador ligado (+${patch.ampGainDb} dB)`);
+      }
+    }
+
+    if (mentionsEq) {
+      if (/\b(?:grave|graves|bass)\b/.test(lower)) {
+        patch.eqPreset = 'bass';
+        actionsDesc.push('equalizador em Graves');
+      } else if (/\b(?:voz|prega|palestra|clara)\b/.test(lower)) {
+        patch.eqPreset = 'vocal';
+        actionsDesc.push('equalizador em Voz Clara');
+      } else if (/\b(?:louvor|adoracao)\b/.test(lower)) {
+        patch.eqPreset = 'worship';
+        actionsDesc.push('equalizador em Louvor');
+      } else if (/\b(?:padrao|normal|flat|zerar)\b/.test(lower)) {
+        patch.eqPreset = 'flat';
+        actionsDesc.push('equalizador em Padrão');
+      } else if (!patch.eqPreset) {
+        patch.eqPreset = 'church';
+        actionsDesc.push('equalizador em Igreja');
+      }
+    }
+
+    return {
+      action: 'audio_fx',
+      audioFxPatch: patch,
+      reply: `Áudio atualizado: ${actionsDesc.join(' e ')}.`,
+      provider: 'local-nlp',
+    };
+  }
+
   // Queue intent vs Search-only intent vs Play intent
   const isQueue = /\b(?:na fila|a fila|proxima da fila|adiciona|adicionar|enfileira)\b/.test(lower);
   const isSearchOnly = /^(?:so\s+pesquisa|apenas\s+pesquisa|lista|mostra\s+videos|buscar\s+sem\s+tocar)\b/.test(lower);

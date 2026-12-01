@@ -31,6 +31,31 @@ export interface PlaybackState {
   updatedAt: number;
 }
 
+export type EqPresetId = 'flat' | 'church' | 'worship' | 'bass' | 'vocal' | 'custom';
+
+export type AmbientPadKey = 'C' | 'D' | 'E' | 'F' | 'G' | 'A';
+
+export interface EqBands {
+  hz60: number;
+  hz230: number;
+  hz910: number;
+  hz3600: number;
+  hz12000: number;
+}
+
+export interface AudioFxState {
+  eqPreset: EqPresetId;
+  eqBands: EqBands;
+  churchReverbEnabled: boolean;
+  churchReverbMix: number;
+  ambientPadEnabled: boolean;
+  ambientPadLevel: number;
+  ambientPadKey: AmbientPadKey;
+  ampEnabled: boolean;
+  ampGainDb: number;
+  ampLimiter: boolean;
+}
+
 export type AiActionType =
   | 'play'
   | 'queue'
@@ -44,13 +69,15 @@ export type AiActionType =
   | 'volume_down'
   | 'mute'
   | 'unmute'
-  | 'audio_status';
+  | 'audio_status'
+  | 'audio_fx';
 
 export interface AiCommandResult {
   action: AiActionType;
   query?: string;
   volume?: number;
   deviceHint?: string;
+  audioFxPatch?: Partial<AudioFxState>;
   reply: string;
   provider: 'openrouter' | 'gemini' | 'local-nlp';
   modelUsed?: string;
@@ -79,6 +106,7 @@ export interface RoomState {
   searchResults: YouTubeVideo[];
   lastSearchQuery: string;
   playback: PlaybackState;
+  audioFx: AudioFxState;
   lastCommand: RoomCommandLog | null;
 }
 
@@ -125,6 +153,13 @@ export type WsClientMessage =
       commandLog?: RoomCommandLog;
     }
   | {
+      type: 'command:audio_fx';
+      patch: Partial<AudioFxState>;
+      sender: string;
+      role: ClientRole;
+      commandLog?: RoomCommandLog;
+    }
+  | {
       type: 'command:control';
       action:
         | 'play'
@@ -158,7 +193,8 @@ export type WsServerMessage =
         | { kind: 'set_volume'; volume: number }
         | { kind: 'set_muted'; muted: boolean }
         | { kind: 'select_audio'; deviceId: string }
-        | { kind: 'test_audio'; deviceId?: string };
+        | { kind: 'test_audio'; deviceId?: string }
+        | { kind: 'set_audio_fx'; audioFx: AudioFxState };
     }
   | {
       type: 'room:notice';

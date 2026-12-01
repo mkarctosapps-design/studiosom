@@ -6,6 +6,12 @@
 [functions]
   node_bundler = "esbuild"
 
+[build.processing]
+  skip_processing = false
+
+[build.processing.html]
+  pretty_urls = true
+
 [[redirects]]
   from = "/api/ai/command"
   to = "/.netlify/functions/ai-command"

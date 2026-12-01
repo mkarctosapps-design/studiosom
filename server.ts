@@ -13,6 +13,7 @@ import type {
   YouTubeVideo,
 } from './src/types/media.ts';
 import { sanitizeRoomCode } from './src/utils/aiParser.ts';
+import { DEFAULT_AUDIO_FX, mergeAudioFx } from './src/utils/audioFx.ts';
 import { processAiMediaCommand, searchYouTube } from './src/server/mediaEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -53,6 +54,7 @@ function getOrCreateRoom(rawRoomId: string): RoomState {
         muted: false,
         updatedAt: Date.now(),
       },
+      audioFx: { ...DEFAULT_AUDIO_FX, eqBands: { ...DEFAULT_AUDIO_FX.eqBands } },
       lastCommand: null,
     };
     rooms.set(roomId, room);
@@ -291,6 +293,18 @@ async function startServer() {
           if (msg.commandLog) {
             room.lastCommand = msg.commandLog;
           }
+          broadcastRoomState(room.roomId);
+          break;
+        }
+        case 'command:audio_fx': {
+          room.audioFx = mergeAudioFx(room.audioFx, msg.patch);
+          if (msg.commandLog) {
+            room.lastCommand = msg.commandLog;
+          }
+          sendToHosts(room.roomId, {
+            type: 'player:execute',
+            directive: { kind: 'set_audio_fx', audioFx: room.audioFx },
+          });
           broadcastRoomState(room.roomId);
           break;
         }

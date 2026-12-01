@@ -13,8 +13,9 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { RoomState, YouTubeVideo } from '../types/media';
+import type { AudioFxState, RoomState, YouTubeVideo } from '../types/media';
 import { formatSeconds } from '../utils/aiParser';
+import { AudioStudioRack } from './AudioStudioRack';
 import { VideoThumbnail } from './VideoThumbnail';
 import { VoiceCommandBar } from './VoiceCommandBar';
 
@@ -28,6 +29,7 @@ interface MobileRemoteViewProps {
   onSubmitCommand: (text: string) => void;
   onPlayVideo: (video: YouTubeVideo) => void;
   onAddToQueue: (video: YouTubeVideo) => void;
+  onChangeAudioFx: (patch: Partial<AudioFxState>) => void;
   onControl: (
     action: 'play' | 'pause' | 'next' | 'previous' | 'volume' | 'mute' | 'unmute' | 'select_audio' | 'test_audio',
     value?: number | string
@@ -51,6 +53,7 @@ export function MobileRemoteView({
   onSubmitCommand,
   onPlayVideo,
   onAddToQueue,
+  onChangeAudioFx,
   onControl,
 }: MobileRemoteViewProps) {
   const { currentVideo, playback, activeAudioDevice, audioDevices, hostConnected } = roomState;
@@ -319,7 +322,7 @@ export function MobileRemoteView({
           )}
         </section>
 
-        {/* Right: AI Voice Request + Remote Video Switcher */}
+        {/* Right: AI Voice Request + Audio Studio Rack + Remote Video Switcher */}
         <div className="lg:col-span-7 space-y-4">
           <VoiceCommandBar
             busy={busy}
@@ -327,6 +330,12 @@ export function MobileRemoteView({
             aiProviderLabel={aiProviderLabel}
             errorMsg={errorMsg}
             onSubmitCommand={onSubmitCommand}
+            compact
+          />
+
+          <AudioStudioRack
+            audioFx={roomState.audioFx}
+            onChangeFx={onChangeAudioFx}
             compact
           />
 

@@ -5,8 +5,10 @@ import { sanitizeRoomCode } from './utils/aiParser';
 import { executeClientFallbackCommand, safeParseJson } from './utils/clientFallback';
 import { useRoomSync } from './hooks/useRoomSync';
 import { useBluetoothAudio } from './hooks/useBluetoothAudio';
+import { useAudioDsp } from './hooks/useAudioDsp';
 import { YouTubeStage, type YouTubeStageHandle } from './components/YouTubeStage';
 import { VoiceCommandBar } from './components/VoiceCommandBar';
+import { AudioStudioRack } from './components/AudioStudioRack';
 import { SearchResultsGrid } from './components/SearchResultsGrid';
 import { BluetoothRack } from './components/BluetoothRack';
 import { QueuePanel } from './components/QueuePanel';
@@ -77,6 +79,8 @@ export default function App() {
         case 'test_audio':
           btRef.current.testAudioOnDevice(directive.deviceId);
           break;
+        case 'set_audio_fx':
+          break;
       }
     },
     []
@@ -92,9 +96,16 @@ export default function App() {
     clearQueue,
     publishSearchResults,
     sendControl,
+    updateAudioFx,
     publishAudioDevices,
     publishPlaybackSync,
   } = useRoomSync(roomCode, role, deviceLabel, handleServerDirective);
+
+  const audioDsp = useAudioDsp(
+    role === 'host',
+    roomState.audioFx,
+    btAudio.activeDeviceId
+  );
 
   // Sync detected Bluetooth / audio output devices from Notebook Host to the room
   useEffect(() => {
@@ -193,6 +204,11 @@ export default function App() {
           return;
         }
 
+        if (intent.action === 'audio_fx' && intent.audioFxPatch) {
+          updateAudioFx(intent.audioFxPatch, sender, commandLog);
+          return;
+        }
+
         if (intent.action === 'pause') sendControl('pause', sender, undefined, commandLog);
         else if (intent.action === 'resume') sendControl('play', sender, undefined, commandLog);
         else if (intent.action === 'next') sendControl('next', sender, undefined, commandLog);
@@ -212,7 +228,7 @@ export default function App() {
         setBusy(false);
       }
     },
-    [roomState, role, publishSearchResults, playVideo, addToQueue, sendControl]
+    [roomState, role, publishSearchResults, playVideo, addToQueue, sendControl, updateAudioFx]
   );
 
   const handleSelectAudio = (deviceId: string) => {
@@ -297,6 +313,7 @@ export default function App() {
             onSubmitCommand={handleSubmitAiCommand}
             onPlayVideo={(video) => playVideo(video, 'Celular')}
             onAddToQueue={(video) => addToQueue(video, 'Celular')}
+            onChangeAudioFx={(patch) => updateAudioFx(patch, 'Celular')}
             onControl={(action, value) => sendControl(action, 'Celular', value)}
           />
         ) : activeTab === 'bluetooth' ? (
@@ -358,6 +375,17 @@ export default function App() {
                 }
                 onAutoEnded={() => sendControl('next', 'Notebook')}
                 onQuickPrompt={handleSubmitAiCommand}
+              />
+
+              <AudioStudioRack
+                audioFx={roomState.audioFx}
+                onChangeFx={(patch) => updateAudioFx(patch, 'Notebook')}
+                isHost
+                tabAudioActive={audioDsp.tabAudioActive}
+                dspError={audioDsp.dspError}
+                onToggleTabAudio={
+                  audioDsp.tabAudioActive ? audioDsp.disconnectTabAudio : audioDsp.connectTabAudio
+                }
               />
 
               <SearchResultsGrid

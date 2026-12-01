@@ -154,10 +154,17 @@ export async function searchYouTube(
 const AI_SYSTEM_PROMPT = `Você é a inteligência artificial de controle musical do Sonora AI.
 Analise o pedido do usuário em português e responda APENAS com um objeto JSON válido (sem markdown, sem blocos de código) no formato:
 {
-  "action": "play" | "queue" | "search_only" | "pause" | "resume" | "next" | "previous" | "volume_set" | "volume_up" | "volume_down" | "mute" | "unmute" | "audio_status",
+  "action": "play" | "queue" | "search_only" | "pause" | "resume" | "next" | "previous" | "volume_set" | "volume_up" | "volume_down" | "mute" | "unmute" | "audio_status" | "audio_fx",
   "query": "termo otimizado para buscar no YouTube (ex: louvor Daniel e Samuel, Fernandinho Faz Chover)",
   "volume": 0-100 (apenas quando action for volume_set),
   "deviceHint": "nome da caixa bluetooth se mencionado (opcional)",
+  "audioFxPatch": {
+    "eqPreset": "flat" | "church" | "worship" | "bass" | "vocal",
+    "churchReverbEnabled": true | false,
+    "ambientPadEnabled": true | false,
+    "ampEnabled": true | false,
+    "ampGainDb": 0-12
+  },
   "reply": "resposta curta e natural em português confirmando a ação"
 }
 
@@ -165,7 +172,8 @@ Regras:
 - Se o usuário pedir qualquer música, cantor, dupla, louvor, pregação, podcast ou vídeo ("eu quero louvor de daniel e samuel", "toca...", "coloca..."), use action="play" e crie uma query limpa e precisa para o YouTube.
 - Se pedir para colocar na fila ("adiciona na fila..."), use action="queue".
 - Se pedir apenas para listar/pesquisar sem tocar ("só pesquisa..."), use action="search_only".
-- Se pedir pausa/parar, use action="pause"; continuar, "resume"; próxima/pular, "next"; anterior/voltar, "previous".`;
+- Se pedir pausa/parar, use action="pause"; continuar, "resume"; próxima/pular, "next"; anterior/voltar, "previous".
+- Se pedir equalizador, som ambiente de igreja, reverb, pad ou amplificador ("liga som ambiente de igreja", "ativar amplificador", "equalizador modo louvor"), use action="audio_fx" e preencha audioFxPatch.`;
 
 function parseAiJson(rawText: string, originalPrompt: string): AiCommandResult | null {
   try {
@@ -183,6 +191,7 @@ function parseAiJson(rawText: string, originalPrompt: string): AiCommandResult |
       query: parsed.query?.trim() || undefined,
       volume: typeof parsed.volume === 'number' ? Math.max(0, Math.min(100, parsed.volume)) : undefined,
       deviceHint: parsed.deviceHint?.trim() || undefined,
+      audioFxPatch: parsed.audioFxPatch,
       reply: parsed.reply?.trim() || `Executando comando para "${originalPrompt}".`,
       provider: 'openrouter',
     };

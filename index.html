@@ -21,6 +21,24 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style id="netlify-branding-guard">
+      #netlify-identity-widget,
+      [id*="netlify" i]:not(#root):not(#root *),
+      [class*="netlify" i]:not(#root):not(#root *),
+      [data-netlify-badge],
+      [data-netlify-drawer],
+      iframe[src*="netlify" i],
+      iframe[title*="Netlify" i],
+      a[href*="netlify.com"][aria-label*="Netlify" i],
+      a[href*="netlify.com"][title*="Netlify" i] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        width: 0 !important;
+        height: 0 !important;
+      }
+    </style>
   </head>
   <body class="bg-[#0C0D10] text-[#F4F4F6] antialiased selection:bg-amber-500/30 selection:text-amber-200">
     <div id="root"></div>
